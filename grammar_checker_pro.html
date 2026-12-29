@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grammar Checker Pro</title>
+<style>
+:root{font-family:Inter,Arial,sans-serif;color:#17212b;background:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;padding:24px}.app{max-width:820px;margin:25px auto;background:white;border:1px solid #e1e7ef;border-radius:18px;padding:24px;box-shadow:0 8px 30px #17212b0c}
+h1{margin:0;font-size:25px}.sub,.hint{color:#64748b;font-size:13px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}.tag{background:#e8f7ef;color:#137a45;border-radius:20px;padding:7px 11px;font-size:12px}
+.panel{border:1px solid #dfe6ee;border-radius:12px;padding:15px;margin:14px 0}.row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;justify-content:space-between}.label{font-size:14px;font-weight:700;margin-bottom:10px;display:block}
+textarea{width:100%;min-height:175px;resize:vertical;border:0;outline:0;font:15px/1.65 inherit;color:#17212b}
+button{border:1px solid #d5deea;background:white;border-radius:9px;padding:10px 14px;font-weight:650;cursor:pointer;color:#17212b}
+button.primary{background:#1769d2;color:white;border-color:#1769d2}button.active{outline:2px solid #1769d2}
+button:disabled{opacity:.55;cursor:wait}.actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.grid button{width:100%}
+#result{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7;font-size:14px}.issue{border-top:1px solid #e5eaf0;padding:10px 0;font-size:13px}.muted{color:#64748b;font-size:12px}
+@media(max-width:560px){body{padding:10px}.app{padding:16px;margin:5px auto}.top{align-items:flex-start;gap:10px}.grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<main class="app">
+ <div class="top"><div><h1>Grammar Checker Pro</h1><div class="sub">Your personal writing assistant</div></div><span class="tag">Free edition</span></div>
+ <section class="panel">
+  <div class="row"><b>Choose checking mode</b><span id="status" class="muted">Ready</span></div>
+  <div class="grid" style="margin-top:12px"><button id="online" class="primary active">🌐 Online check</button><button id="offline">Offline check</button></div>
+  <p id="modeinfo" class="hint">Online uses LanguageTool's public grammar-checking service. Internet required.</p>
+ </section>
+ <section class="panel">
+  <div class="row"><label class="label" for="input">Enter your text</label><span id="count" class="muted">0 words</span></div>
+  <textarea id="input" placeholder="Type or paste your message here..."></textarea>
+  <div class="actions"><button id="clear">Clear</button><button id="run" class="primary">Check my grammar →</button></div>
+ </section>
+ <section class="panel">
+  <b class="label">Writing style</b>
+  <div class="grid" id="styles">
+   <button data-style="professional" class="active">Professional</button><button data-style="concise">Concise</button>
+   <button data-style="friendly">Friendly</button><button data-style="customer">Customer support</button>
+  </div>
+  <p class="hint">Style selection guides basic offline improvements. It does not provide AI rewriting.</p>
+ </section>
+ <section class="panel"><b>Corrected text</b><p id="result" class="hint">Your corrections will appear here.</p></section>
+ <section class="panel" id="issues" hidden><b>Grammar review</b><div id="issue-list"></div></section>
+ <div class="grid"><button id="copy" class="primary">Copy corrected text</button><button id="replace">Replace original</button></div>
+ <p class="hint">Online checking sends your submitted text to LanguageTool's public service. Offline checking runs basic rules locally. Taglish, slang, and Filipino expressions may be incorrectly flagged. Neither mode guarantees perfect grammar.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id),input=$('input');let mode='online',style='professional',corrected='';
+function words(){$('count').textContent=(input.value.trim()?input.value.trim().split(/\\s+/).length:0)+' words'}input.addEventListener('input',words);
+function display(text,arr,source){corrected=text;$('result').textContent=text;$('result').className='';$('issues').hidden=false;$('issues').firstElementChild.textContent='Grammar review · '+source;const list=$('issue-list');list.innerHTML='';if(!arr.length){list.textContent='No issues identified by this check. This does not guarantee error-free writing.';return}arr.slice(0,35).forEach(m=>{let d=document.createElement('div');d.className='issue';let c=document.createElement('b');c.textContent=m.category||'Suggestion';let p=document.createElement('p');p.textContent=m.message||'Review this text.';let q=document.createElement('p');q.textContent=(m.before||'')+' → '+(m.after||'No replacement');d.append(c,p,q);list.append(d)})}
+function offline(){let text=input.value,arr=[];let rules=[[/\\balot\\b/gi,'a lot','Spelling'],[/\\bcould of\\b/gi,'could have','Grammar'],[/\\bshould of\\b/gi,'should have','Grammar'],[/\\bwould of\\b/gi,'would have','Grammar'],[/\\brecieve\\b/gi,'receive','Spelling'],[/\\bdefinately\\b/gi,'definitely','Spelling'],[/\\bseperate\\b/gi,'separate','Spelling'],[/\\b(i)\\b/g,'I','Capitalization'],[/[ \\t]{2,}/g,' ','Spacing'],[/\\s+([,.!?;:])/g,'$1','Punctuation'],[/([,.!?;:])([A-Za-z])/g,'$1 $2','Punctuation']];rules.forEach(([re,to,cat])=>text=text.replace(re,m=>{if(m!==to)arr.push({before:m,after:to,category:cat,message:cat+' suggestion'});return to}));text=text.replace(/(^|[.!?]\\s+)([a-z])/g,(m,p,c)=>{arr.push({before:c,after:c.toUpperCase(),category:'Capitalization',message:'Capitalize the beginning of the sentence.'});return p+c.toUpperCase()});if(style==='professional')text=text.replace(/\\b(thx|thnx)\\b/gi,'Thank you').replace(/\\bcan't\\b/gi,'cannot').replace(/\\bwon't\\b/gi,'will not');if(style==='concise')text=text.replace(/\\bin order to\\b/gi,'to').replace(/\\bdue to the fact that\\b/gi,'because').replace(/\\bat this point in time\\b/gi,'now');return{text,arr}}
+async function online(){if(!input.value.trim())return $('status').textContent='Enter text first';$('status').textContent='Checking online…';$('run').disabled=true;try{let body=new URLSearchParams({text:input.value,language:'en-US',level:'picky'});let res=await fetch('https://api.languagetool.org/v2/check',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});if(!res.ok)throw Error('Service unavailable');let data=await res.json(),arr=data.matches||[],text=input.value;[...arr].sort((a,b)=>b.offset-a.offset).forEach(m=>{if(m.replacements?.length){let r=m.replacements[0].value;text=text.slice(0,m.offset)+r+text.slice(m.offset+m.length)}});display(text,arr.map(m=>({before:input.value.slice(m.offset,m.offset+m.length),after:m.replacements?.[0]?.value||'',category:m.rule?.category?.name||'Grammar',message:m.message})),'Online');$('status').textContent='Online check complete'}catch(e){$('status').textContent='Online unavailable';$('result').textContent='The online service may be unavailable or blocked. Try offline checking instead.'}finally{$('run').disabled=false}}
+$('online').onclick=()=>{mode='online';$('online').className='primary active';$('offline').className='';$('modeinfo').textContent="Uses LanguageTool's public service. Requires internet and sends text to the service.";$('status').textContent='Online mode'};
+$('offline').onclick=()=>{mode='offline';$('offline').className='primary active';$('online').className='';$('modeinfo').textContent='Runs basic correction rules locally. No internet required.';$('status').textContent='Offline mode'};
+document.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{style=b.dataset.style;document.querySelectorAll('[data-style]').forEach(x=>x.classList.toggle('active',x===b))});
+$('run').onclick=()=>{if(!input.value.trim())return $('status').textContent='Please enter text';if(mode==='online')online();else{let r=offline();display(r.text,r.arr,'Offline');$('status').textContent='Offline check complete'}};
+$('clear').onclick=()=>{input.value='';words();corrected='';$('result').textContent='Your corrections will appear here.';$('issues').hidden=true;$('status').textContent='Ready'};
+$('copy').onclick=async()=>{if(!corrected)return;try{await navigator.clipboard.writeText(corrected);$('copy').textContent='Copied!';setTimeout(()=>$('copy').textContent='Copy corrected text',1400)}catch(e){$('status').textContent='Clipboard unavailable'}};
+$('replace').onclick=()=>{if(corrected){input.value=corrected;words();$('status').textContent='Original replaced'}};
+</script>
+</body></html>
